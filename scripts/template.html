@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>แบบจำลอง 3 มิติ ภูมิประเทศและท้องทะเล ภาคใต้</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: แผนที่ทำงานของนักวางแผน ชัด เงียบ ไม่ตกแต่งเกิน
+   IDEA: บล็อกไดอะแกรมภูมิประเทศ-ท้องทะเลแบบแผ่นจำลองในห้องประชุม
+   PICTURE: ตัวแบบ 3 มิติเต็มจอ แผงควบคุมลอยด้านซ้าย
+   COLOUR and TYPE: พื้นน้ำเงินเข้มกลางคืน ตัวอักษรขาวนวล Sarabun
+   LAYOUT: ฉากเต็มหน้าจอ แผงซ้ายยุบได้ แถบอ่านค่าด้านล่าง */
+:root{--bg1:#0b1622;--bg2:#1b2d40;--panel:rgba(12,22,33,.88);--ink:#e8eef3;--mute:#9fb0bf;--line:rgba(255,255,255,.12);--acc:#f2b84b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:radial-gradient(120% 90% at 60% 30%,var(--bg2),var(--bg1));color:var(--ink);font:15px/1.5 Sarabun,"Thonburi","Leelawadee UI",system-ui,sans-serif}
+#view{position:fixed;inset:0}
+#view canvas{display:block}
+#panel{position:fixed;top:12px;left:12px;bottom:12px;width:318px;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:14px 16px 12px;overflow-y:auto;z-index:5;transition:transform .25s}
+#panel.hide{transform:translateX(calc(-100% - 16px))}
+h1{font-size:19px;line-height:1.25;margin:0 0 2px;font-weight:600}
+.sub{color:var(--mute);font-size:13px;margin:0 0 10px}
+.sec{border-top:1px solid var(--line);padding:10px 0 8px}
+.sec>b{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.seg{display:grid;grid-template-columns:1fr;gap:4px}
+.seg label{display:flex;align-items:center;gap:8px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;cursor:pointer;min-height:38px}
+.seg input{accent-color:var(--acc)}
+.seg label:has(input:checked){border-color:var(--acc);background:rgba(242,184,75,.1)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px}
+.row output{font-variant-numeric:tabular-nums;font-weight:600;color:var(--acc);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}input[type=range]:disabled{opacity:.35}
+.chk{display:flex;align-items:center;gap:8px;min-height:34px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.hint{color:var(--mute);font-size:12.5px;line-height:1.45;margin:2px 0 4px}
+select,button{font:inherit;color:var(--ink);background:#1a2a3a;border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:36px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cls{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin:4px 0 0}.cls i{height:13px;display:block}.cls span{font-size:11.5px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;transform:translateX(-50%);display:block;text-align:center}.cls span.e{transform:none;text-align:right}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+#status{font-size:13px;color:var(--acc);min-height:20px}
+#readout{position:fixed;left:50%;bottom:50px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:14px;z-index:4;white-space:nowrap;font-variant-numeric:tabular-nums;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
+#toggle{position:fixed;top:12px;left:342px;z-index:6;width:40px;height:40px;padding:0;font-size:18px;transition:left .25s}
+#toggle.closed{left:12px}
+#north{position:fixed;right:16px;top:14px;width:54px;height:54px;z-index:4}
+#attr{position:fixed;right:10px;bottom:8px;font-size:11.5px;color:var(--mute);z-index:3;text-align:right;max-width:46vw}
+.lbl{position:fixed;left:0;top:0;pointer-events:none;font-size:13.5px;font-weight:600;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000;white-space:nowrap;z-index:2;will-change:transform}
+#loading{position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:var(--bg1);font-size:17px}
+details{font-size:12.5px;color:var(--mute)}details summary{cursor:pointer;color:var(--ink);font-size:13.5px;min-height:30px}
+details p{margin:4px 0}
+@media(max-width:700px){#panel{width:min(318px,calc(100vw - 24px));top:auto;height:56vh}#toggle{left:auto;right:12px;top:auto;bottom:calc(56vh + 20px)}#toggle.closed{left:auto;bottom:60px}#attr{display:none}#north{top:10px;right:10px}}
+</style>
+</head>
+<body>
+<div id="loading">กำลังเตรียมแบบจำลอง…</div>
+<div id="view"></div>
+<button id="toggle" title="ซ่อน/แสดงแผงควบคุม" aria-label="ซ่อนหรือแสดงแผงควบคุม">⟨</button>
+<aside id="panel">
+  <h1>ภูมิประเทศและท้องทะเล 3 มิติ</h1>
+  <p class="sub">พื้นที่ศึกษาแผนผังภูมินิเวศภาคใต้ 14 จังหวัด รวมเขตทะเลจังหวัด</p>
+
+  <div class="sec"><b>ภาพคลุมผิว</b>
+    <div class="seg">
+      <label><input type="radio" name="drape" value="hypso" checked> สีตามระดับความสูงและความลึก</label>
+      <label><input type="radio" name="drape" value="sat"> ภาพถ่ายดาวเทียม (Esri World Imagery)</label>
+      <label><input type="radio" name="drape" value="osm"> แผนที่ OpenStreetMap</label>
+    </div>
+    <div class="row" style="margin-top:6px"><span class="hint" style="margin:0">ความละเอียดภาพคลุม</span>
+      <select id="zoom" aria-label="ความละเอียดภาพคลุม"><option value="9">ปานกลาง</option><option value="10">สูง</option></select></div>
+    <div id="status" role="status"></div>
+  </div>
+  <div class="sec"><b>ตัวคูณความสูง</b>
+    <div class="row"><input id="exag" type="range" min="0" max="9" step="1" value="4" aria-label="ตัวคูณความสูง"><output id="exagO">×4</output></div>
+    <p class="hint">ทั้งภาคกว้างราว 530 × 610 กม. แต่ยอดเขาสูงสุดราว 1.8 กม. ที่ ×1 จะดูแบนราบ ค่าเริ่มต้น ×4 เหมาะกับภาพรวมภาค ปรับได้ถึง ×10 ส่วน ×1–×3 เหมาะเมื่อซูมดูระดับจังหวัดหรือลุ่มน้ำ</p>
+    <div class="row"><span>ขยายความลึกทะเลเพิ่ม</span><output id="boostO">×1</output></div>
+    <input id="boost" type="range" min="1" max="5" step="0.5" value="1" aria-label="ขยายความลึกทะเลเพิ่ม">
+    <p class="hint">อ่าวไทยลึกเฉลี่ยเพียง 18–42 ม. ปรับเพิ่มเฉพาะท้องทะเลเพื่อให้เห็นรูปร่าง (บนบกไม่เปลี่ยน)</p>
+  </div>
+
+  <div class="sec"><b>ผิวน้ำทะเล</b>
+    <label class="chk"><input id="water" type="checkbox" checked> แสดงผิวน้ำที่ระดับ 0.00 ม. (รทก.)</label>
+    <div class="row"><span class="hint" style="margin:0">ความทึบ</span><output id="wopO">55%</output></div>
+    <input id="wop" type="range" min="0.1" max="0.95" step="0.05" value="0.55" aria-label="ความทึบผิวน้ำ">
+  </div>
+
+  <div class="sec"><b>เส้นและป้ายชื่อ</b>
+    <label class="chk"><input id="bnd" type="checkbox" checked> เขตจังหวัดบนบกและในทะเล
+      <svg width="64" height="10" aria-hidden="true"><line x1="1" y1="5" x2="63" y2="5" stroke="#fff" stroke-width="5" stroke-dasharray="17 2 4 2 4 2" stroke-linecap="butt" opacity=".8"/><line x1="1" y1="5" x2="63" y2="5" stroke="#1a1a1a" stroke-width="2.2" stroke-dasharray="15 4 2 4 2 4"/></svg></label>
+    <label class="chk"><input id="lab" type="checkbox" checked> ชื่อจังหวัด</label>
+  </div>
+
+  <div class="sec"><b>มุมมอง</b>
+    <div class="btns">
+      <button data-v="over">ภาพรวมภาค</button><button data-v="top">มองจากด้านบน</button>
+      <button data-v="west">จากฝั่งอันดามัน</button><button data-v="east">จากฝั่งอ่าวไทย</button>
+    </div>
+    <p class="hint">ลากเมาส์ซ้ายเพื่อหมุน ขวาเพื่อเลื่อน ล้อเมาส์เพื่อซูม (มือถือ: ใช้ 1–2 นิ้ว)</p>
+    <button id="png" style="width:100%">บันทึกภาพหน้าจอ (PNG)</button>
+  </div>
+
+  <div class="sec"><b>คำอธิบายสี (สีตามระดับ)</b>
+    <div class="hint" style="margin:0">ความสูงบนบก (ม.) ช่วงอ้างอิงประเภทภูมินิเวศภาคกลาง</div>
+    <div class="cls" id="legL"></div>
+    <div class="hint" style="margin:8px 0 0">ความลึกท้องทะเล (ม.)</div>
+    <div class="cls" id="legS"></div>
+    <p class="hint">เมื่อเปิดผิวน้ำ สีท้องทะเลจะเข้มกว่าแถบนี้ตามความทึบที่ตั้งไว้</p>
+  </div>
+
+  <div class="sec">
+    <details><summary>แหล่งข้อมูลและข้อควรระวัง</summary>
+      <p><b>บนบก</b> Copernicus DEM GLO-30 (DSM รวมเรือนยอดไม้และอาคาร) เฉลี่ยเป็นกริด 500 ม. ค่าติดลบบนบก (ค่าผิดปกติของเรดาร์) ปรับเป็น 0</p>
+      <p><b>ท้องทะเล</b> GEBCO_2026 (ราว 450 ม.) ร้อยละ 80 ของพื้นที่ทะเลศึกษาเป็นค่าประมาณจากแรงโน้มถ่วงดาวเทียม ใช้ดูภาพรวมเท่านั้น ห้ามใช้เพื่อการเดินเรือ ช่องว่างระหว่างเขตทะเลจังหวัดเติมด้วย GEBCO</p>
+      <p><b>ระดับ 0.00 ม.</b> ความสูง Copernicus อ้างอิงจีออยด์ EGM2008 ซึ่งใกล้เคียงระดับทะเลปานกลาง (รทก.) ไม่ใช่หมุดหลักฐานระดับของไทย ต่างกันได้ราว 1 ม.</p>
+      <p><b>เขตจังหวัด</b> บก OCHA COD-AB; เขตทะเลดิจิไทซ์จากแผนที่ ทช. (2563) ไม่ใช่แนวเขตตามกฎหมาย</p>
+      <p><b>ภาพคลุม</b> ดาวเทียม: Esri World Imagery; แผนที่: © ผู้ร่วมพัฒนา OpenStreetMap (ODbL) โหลดจากอินเทอร์เน็ตขณะเปิดดู</p>
+      <p>ระบบพิกัดแสดงผล Web Mercator ขยายตามละติจูด 8.3° เหนือ ระยะคลาดในแนวเหนือ–ใต้ไม่เกินราวร้อยละ 1</p>
+    </details>
+  </div>
+</aside>
+<svg id="north" viewBox="-30 -30 60 60" aria-label="ทิศเหนือ"><circle r="27" fill="rgba(12,22,33,.85)" stroke="rgba(255,255,255,.25)"/><g id="nArrow"><text y="-11" font-size="12" font-weight="600" text-anchor="middle" fill="#f2b84b" font-family="Sarabun,sans-serif">N</text><path d="M0-8 L6 14 L0 10 L-6 14Z" fill="#f2b84b"/></g></svg>
+<div id="readout">ชี้ที่แบบจำลองเพื่ออ่านค่าความสูง/ความลึก</div>
+<div id="attr"></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script id="d-data" type="application/json">__DATA__</script>
+<script id="d-lines" type="application/json">__LINES__</script>
+<script id="d-labels" type="application/json">__LABELS__</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {LineSegments2} from 'three/addons/lines/LineSegments2.js';
+import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js';
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
+
+const $=id=>document.getElementById(id);
+const D=JSON.parse($('d-data').textContent), LINES=JSON.parse($('d-lines').textContent), LABELS=JSON.parse($('d-labels').textContent);
+const G=D.grid, W=G.W, H=G.H, CK=G.cell*G.k/1000; // ขนาดช่องกริดจริง (กม.)
+const R=6378137;
+const EX=[1,1.5,2,3,4,5,6,7,8,10];
+
+async function gunzipB64(b64){
+  const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  const s=new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+const hRaw=new Int16Array((await gunzipB64(D.h)).buffer);
+const PID=await gunzipB64(D.pid);
+const HM=new Float32Array(W*H); for(let i=0;i<W*H;i++) HM[i]=hRaw[i]===-32768?NaN:hRaw[i]/10;
+const NAMES={}; LABELS.forEach((l,i)=>NAMES[i+1]=l.th);
+
+// ---------- พิกัด ----------
+const wx=u=>(u-W/2)*CK, wy=v=>-(v-H/2)*CK;           // u,v = พิกัดกริดนับจากขอบ (หน่วยช่อง)
+const hAt=(i,j)=>(i<0||j<0||i>=W||j>=H)?NaN:HM[j*W+i];
+function hBil(u,v){ // u,v กึ่งกลางช่อง = i+0.5
+  const x=u-0.5,y=v-0.5,i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j;
+  let s=0,w=0;for(const [di,dj,ww] of [[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){const h=hAt(i+di,j+dj);if(!isNaN(h)&&ww>0){s+=h*ww;w+=ww}}
+  return w?s/w:0;
+}
+
+// ---------- ฉาก ----------
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+$('view').appendChild(renderer.domElement);
+const MAXTEX=renderer.capabilities.maxTextureSize;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,1,0.5,6000);
+camera.up.set(0,0,1);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.dampingFactor=0.08;controls.maxPolarAngle=Math.PI*0.495;controls.minDistance=5;controls.maxDistance=2500;
+controls.screenSpacePanning=false;
+scene.add(new THREE.AmbientLight(0xffffff,0.55));
+const sun=new THREE.DirectionalLight(0xffffff,1.1);sun.position.set(-300,300,500);scene.add(sun);
+
+// ---------- เรขาคณิตภูมิประเทศ (เฉพาะจุดที่มีข้อมูล) ----------
+const idx=new Int32Array(W*H).fill(-1);let nv=0;
+for(let k=0;k<W*H;k++) if(!isNaN(HM[k])) idx[k]=nv++;
+const pos=new Float32Array(nv*3), hA=new Float32Array(nv), gA=new Float32Array(nv*2), uvA=new Float32Array(nv*2), nrm=new Float32Array(nv*3);
+for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i,n=idx[k];if(n<0)continue;
+  pos[n*3]=wx(i+0.5);pos[n*3+1]=wy(j+0.5);hA[n]=HM[k];nrm[n*3+2]=1;
+  const hl=hAt(i-1,j),hr=hAt(i+1,j),hu=hAt(i,j-1),hd=hAt(i,j+1),c=HM[k];
+  const L=isNaN(hl)?c:hl,Rr=isNaN(hr)?c:hr,U=isNaN(hu)?c:hu,Dn=isNaN(hd)?c:hd;
+  gA[n*2]=(Rr-L)/(2*CK); gA[n*2+1]=(U-Dn)/(2*CK); // ม./กม. แกน y ชี้เหนือ
+  uvA[n*2]=(i+0.5)/W; uvA[n*2+1]=1-(j+0.5)/H;}
+const tri=[],wtri=[];
+for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){
+  const a=idx[j*W+i],b=idx[j*W+i+1],c=idx[(j+1)*W+i],d=idx[(j+1)*W+i+1];
+  if(a<0||b<0||c<0||d<0)continue;
+  tri.push(a,c,b,b,c,d);
+  if(Math.min(hA[a],hA[b],hA[c],hA[d])<=0.3) wtri.push(a,c,b,b,c,d);
+}
+const pAttr=new THREE.BufferAttribute(pos,3);
+const geo=new THREE.BufferGeometry();
+geo.setAttribute('position',pAttr);geo.setAttribute('h',new THREE.BufferAttribute(hA,1));
+geo.setAttribute('g',new THREE.BufferAttribute(gA,2));geo.setAttribute('uv',new THREE.BufferAttribute(uvA,2));
+geo.setIndex(new THREE.BufferAttribute(new Uint32Array(tri),1));
+geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),Math.hypot(W,H)*CK);
+
+// ---------- ช่วงชั้นสี ----------
+const LAND=[[0,'#3a8f5c'],[5,'#5ea35f'],[10,'#86b866'],[25,'#b3cc73'],[50,'#dcdb86'],[100,'#f1d58a'],[200,'#e6b26f'],[400,'#c98a55'],[800,'#a06a46'],[1000,'#e9e2d8']];
+const SEA=[[0,'#d4eef2'],[5,'#b2e0ea'],[10,'#8ccce0'],[20,'#66b4d4'],[30,'#4a9cc6'],[40,'#3584b8'],[50,'#276aa3'],[100,'#1b4f88'],[200,'#10336a']];
+const v3=h=>`vec3(${[1,3,5].map(i=>(parseInt(h.substr(i,2),16)/255).toFixed(4)).join(',')})`;
+const RAMP='vec3 ramp(float h){\n if(h>=0.0){\n'+LAND.slice(1).map(([b],i)=>`  if(h<${b}.0) return ${v3(LAND[i][1])};`).join('\n')+`\n  return ${v3(LAND.at(-1)[1])};\n }\n float d=-h;\n`+SEA.slice(1).map(([b],i)=>` if(d<${b}.0) return ${v3(SEA[i][1])};`).join('\n')+`\n return ${v3(SEA.at(-1)[1])};\n}`;
+function clsName(arr,v){let i=arr.length-1;while(i>0&&v<arr[i][0])i--;const lo=arr[i][0],hi=arr[i+1]?.[0];return hi!==undefined?`${lo.toLocaleString('th-TH')}–${hi.toLocaleString('th-TH')}`:`> ${lo.toLocaleString('th-TH')}`;}
+const uni={uE:{value:4},uB:{value:1},uMode:{value:0},uTex:{value:null},uShade:{value:0.8},uBright:{value:1},uCon:{value:1},uSat:{value:1},uSun:{value:new THREE.Vector3(-0.5,0.5,0.71)}};
+const terrainMat=new THREE.ShaderMaterial({uniforms:uni,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,
+vertexShader:`attribute float h;attribute vec2 g;uniform float uE,uB;varying float vH;varying vec3 vN;varying vec2 vUv;
+void main(){float f=h>0.0?uE:uE*uB;vec3 p=position;p.z=h*f/1000.0;vN=normalize(vec3(-g.x*f/1000.0,-g.y*f/1000.0,1.0));vH=h;vUv=uv;
+gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`,
+fragmentShader:`uniform int uMode;uniform sampler2D uTex;uniform float uShade,uBright,uCon,uSat;uniform vec3 uSun;varying float vH;varying vec3 vN;varying vec2 vUv;
+${RAMP}
+void main(){vec3 n=normalize(vN);
+ // พื้นราบ = 1.0 (สีเท่าภาพต้นฉบับ) ลาดรับแสง > 1 ลาดหลังแสง < 1
+ float rel=max(dot(n,uSun),0.0)/max(uSun.z,0.15);
+ float sh=clamp(mix(1.0,rel,uShade),0.22,1.45);
+ vec3 c=uMode==0?ramp(vH):texture2D(uTex,vUv).rgb;
+ if(uMode!=0){
+  c=pow(c,vec3(1.0/uBright));                       // ยกความสว่างแบบแกมมา
+  c=clamp((c-0.5)*uCon+0.5,0.0,1.0);                 // คอนทราสต์รอบค่ากลาง
+  float y=dot(c,vec3(0.299,0.587,0.114));c=clamp(mix(vec3(y),c,uSat),0.0,1.0); // ความอิ่มสี
+ }
+ gl_FragColor=vec4(min(c*sh,vec3(1.0)),1.0);}`});
+const terrain=new THREE.Mesh(geo,terrainMat);terrain.frustumCulled=false;scene.add(terrain);
+
+// ---------- ผิวน้ำ 0.00 ม. ----------
+const wgeo=new THREE.BufferGeometry();wgeo.setAttribute('position',pAttr);wgeo.setAttribute('normal',new THREE.BufferAttribute(nrm,3));
+wgeo.setIndex(new THREE.BufferAttribute(new Uint32Array(wtri),1));
+const waterMat=new THREE.MeshPhongMaterial({color:0x1e6fa6,transparent:true,opacity:0.55,shininess:90,specular:0x6fa8cc,depthWrite:false});
+const water=new THREE.Mesh(wgeo,waterMat);water.frustumCulled=false;water.renderOrder=1;scene.add(water);
+
+// ---------- เส้นเขตจังหวัด (dash-dot-dot-dash คงขนาดบนจอ) ----------
+const segs=[]; // [u,v,u,v] ซอยเส้นทุก 0.5 ช่อง
+for(const ln of LINES){const P=[];for(let q=0;q<ln.length-1;q++){const [u1,v1]=ln[q],[u2,v2]=ln[q+1];const n=Math.max(1,Math.ceil(Math.hypot(u2-u1,v2-v1)/0.5));
+  for(let s=0;s<n;s++)P.push([u1+(u2-u1)*s/n,v1+(v2-v1)*s/n]);}P.push(ln[ln.length-1]);
+  for(let q=0;q<P.length-1;q++)segs.push(P[q],P[q+1]);}
+const segH=new Float32Array(segs.length);segs.forEach((p,i)=>segH[i]=hBil(p[0],p[1]));
+const PAT={core:'t<0.44||(t>0.56&&t<0.62)||(t>0.74&&t<0.80)',halo:'t<0.465||(t>0.535&&t<0.645)||(t>0.715&&t<0.825)'};
+function lineMat(color,w,op,pat){const m=new LineMaterial({color,linewidth:w,dashed:true,transparent:true,opacity:op,depthWrite:false});
+  m.fragmentShader=m.fragmentShader.replace('if ( mod( vLineDistance + dashOffset, dashSize + gapSize ) > dashSize ) discard; // todo - FIX',
+   `float t=mod(vLineDistance+dashOffset,dashSize)/dashSize; if(!(${pat})) discard;`);
+  m.defines.USE_DASH='';return m;}
+const haloMat=lineMat(0xffffff,5.2,0.8,PAT.halo), coreMat=lineMat(0x161616,2.3,1,PAT.core);
+const lgeo=new LineSegmentsGeometry();
+const halo=new LineSegments2(lgeo,haloMat), core=new LineSegments2(lgeo,coreMat);
+halo.renderOrder=2;core.renderOrder=3;halo.frustumCulled=core.frustumCulled=false;scene.add(halo,core);
+function zOf(h){const E=uni.uE.value,B=uni.uB.value;if(h>0)return h*E/1000;return water.visible?0:h*E*B/1000;}
+function updateLines(){const off=0.04+0.004*uni.uE.value;const a=new Float32Array(segs.length*3);
+  segs.forEach((p,i)=>{a[i*3]=wx(p[0]);a[i*3+1]=wy(p[1]);a[i*3+2]=zOf(segH[i])+off;});
+  lgeo.setPositions(a);core.computeLineDistances();halo.computeLineDistances();}
+
+// ---------- ป้ายชื่อจังหวัด ----------
+const labEls=LABELS.map(l=>{const e=document.createElement('div');e.className='lbl';e.textContent=l.th;document.body.appendChild(e);return {e,l,h:hBil(l.c[0],l.c[1])};});
+const tmpV=new THREE.Vector3();
+function placeLabels(){const show=$('lab').checked,w=renderer.domElement.clientWidth,h=renderer.domElement.clientHeight;
+  for(const o of labEls){if(!show){o.e.style.display='none';continue}
+    tmpV.set(wx(o.l.c[0]),wy(o.l.c[1]),zOf(o.h)+0.6+0.02*uni.uE.value).project(camera);
+    if(tmpV.z>1||Math.abs(tmpV.x)>1.1||Math.abs(tmpV.y)>1.1){o.e.style.display='none';continue}
+    o.e.style.display='';o.e.style.transform=`translate(${(tmpV.x+1)/2*w}px,${(1-tmpV.y)/2*h}px) translate(-50%,-100%)`;}}
+
+// ---------- ภาพคลุมจากแผ่นภาพ (tiles) ----------
+const SRC={sat:{url:(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,attr:'ภาพดาวเทียม: Esri, Maxar, Earthstar Geographics และชุมชนผู้ใช้ GIS'},
+           osm:{url:(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,attr:'แผนที่: © ผู้ร่วมพัฒนา OpenStreetMap'}};
+const cache={};let reqId=0;
+async function buildDrape(kind,z){
+  const key=kind+z;if(cache[key])return cache[key];
+  const my=++reqId;const T=2*Math.PI*R/2**z, X0=G.x0, Y1=G.y1, EW=W*G.cell, EH=H*G.cell, OR=Math.PI*R;
+  let pxm=256/T;const cw=Math.round(EW*pxm),chh=Math.round(EH*pxm);
+  const sc=Math.min(1,MAXTEX/Math.max(cw,chh),8192/Math.max(cw,chh));
+  const cv=document.createElement('canvas');cv.width=Math.round(cw*sc);cv.height=Math.round(chh*sc);
+  const ctx=cv.getContext('2d');ctx.fillStyle='#3b4a55';ctx.fillRect(0,0,cv.width,cv.height);
+  const tx0=Math.floor((X0+OR)/T),tx1=Math.floor((X0+EW+OR-1)/T),ty0=Math.floor((OR-Y1)/T),ty1=Math.floor((OR-(Y1-EH)+1)/T);
+  const jobs=[];for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++)jobs.push([tx,ty]);
+  let done=0,fail=0;const total=jobs.length;
+  const step=()=>{$('status').textContent=`กำลังโหลดภาพคลุม ${done}/${total} แผ่น`};step();
+  async function worker(){while(jobs.length){const [tx,ty]=jobs.shift();if(my!==reqId)return;
+    await new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';
+      im.onload=()=>{const px=(tx*T-OR-X0)*pxm*sc,py=(OR-ty*T-Y1)*-pxm*sc;ctx.drawImage(im,px,py,256*sc+0.5,256*sc+0.5);done++;step();res();};
+      im.onerror=()=>{fail++;done++;step();res();};im.src=SRC[kind].url(z,tx,ty);});}}
+  await Promise.all(Array.from({length:6},worker));
+  if(my!==reqId)return null;
+  if(fail>total*0.5){$('status').textContent='โหลดภาพคลุมไม่สำเร็จ ต้องเชื่อมต่ออินเทอร์เน็ต (หน้าที่เปิดในระบบที่จำกัดการเชื่อมต่อภายนอกจะใช้ได้เฉพาะสีตามระดับ)';return null;}
+  $('status').textContent=fail?`โหลดไม่ครบ ${fail} แผ่น`:'';
+  const tex=new THREE.CanvasTexture(cv);tex.anisotropy=renderer.capabilities.getMaxAnisotropy();tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;
+  cache[key]=tex;return tex;}
+async function setDrape(){
+  const kind=document.querySelector('input[name=drape]:checked').value;
+  if(kind==='hypso'){reqId++;uni.uMode.value=0;applyLook('hypso');$('status').textContent='';setAttr(null);return;}
+  const tex=await buildDrape(kind,+$('zoom').value);
+  if(!tex||document.querySelector('input[name=drape]:checked').value!==kind)return;
+  uni.uTex.value=tex;uni.uMode.value=1;applyLook(kind);setAttr(kind);}
+function setAttr(kind){$('attr').textContent='ความสูง: Copernicus DEM GLO-30 © DLR/Airbus · ความลึก: GEBCO_2026 · เขตจังหวัด: OCHA COD-AB, ทช. (2563)'+(kind?' · '+SRC[kind].attr:'');}
+setAttr(null);
+
+// ---------- ค่าแสงคงที่ต่อภาพคลุม (ผู้ใช้ไม่ต้องตั้ง) ----------
+const LOOK={hypso:{sh:0.8,br:1,con:1,sat:1},sat:{sh:0.35,br:1.7,con:1.35,sat:1.2},osm:{sh:0.55,br:1,con:1,sat:1}};
+function applyLook(k){const L=LOOK[k];uni.uShade.value=L.sh;uni.uBright.value=L.br;uni.uCon.value=L.con;uni.uSat.value=L.sat;}
+// แสงขนานติดกล้อง: มาจากซ้ายของตา ทแยง 45° บนแนวราบ และกดลง 45°
+const _f=new THREE.Vector3(),_u=new THREE.Vector3(),_Z=new THREE.Vector3(0,0,1);
+function updateHeadlight(){
+  camera.getWorldDirection(_f);_f.z=0;
+  if(_f.lengthSq()<0.04){_u.set(0,1,0).applyQuaternion(camera.quaternion);_f.set(_u.x,_u.y,0);}
+  _f.normalize();                                     // ทิศมองตามแนวราบ
+  const back=_f.clone().negate(), left=new THREE.Vector3().crossVectors(_Z,_f).normalize();
+  const hz=back.add(left).normalize();                // ด้านหน้าเฉียงซ้ายของโมเดล
+  const c=Math.SQRT1_2;uni.uSun.value.set(hz.x*c,hz.y*c,c);
+  sun.position.copy(uni.uSun.value).multiplyScalar(500);}
+// ---------- ส่วนควบคุม ----------
+function setExag(){const E=EX[+$('exag').value];uni.uE.value=E;$('exagO').textContent='×'+E;updateLines();}
+$('exag').oninput=setExag;
+$('boost').oninput=()=>{uni.uB.value=+$('boost').value;$('boostO').textContent='×'+$('boost').value;updateLines();};
+$('water').onchange=()=>{water.visible=$('water').checked;updateLines();};
+$('wop').oninput=()=>{waterMat.opacity=+$('wop').value;$('wopO').textContent=Math.round($('wop').value*100)+'%';};
+$('bnd').onchange=()=>{halo.visible=core.visible=$('bnd').checked;};
+document.querySelectorAll('input[name=drape]').forEach(r=>r.onchange=setDrape);
+$('zoom').onchange=setDrape;
+$('zoom').value=MAXTEX>=8192?'10':'9';
+$('toggle').onclick=()=>{const c=$('panel').classList.toggle('hide');$('toggle').classList.toggle('closed',c);$('toggle').textContent=c?'☰':'⟨';resize();};
+const VIEWS={over:[[40,-700,480],[0,-40,0]],top:[[0,-1,820],[0,0,0]],west:[[-560,-120,260],[10,0,0]],east:[[560,-160,260],[-10,0,0]]};
+let anim=null;
+function goView(k){const [p,t]=VIEWS[k];anim={p0:camera.position.clone(),t0:controls.target.clone(),p1:new THREE.Vector3(...p),t1:new THREE.Vector3(...t),s:performance.now()};}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>goView(b.dataset.v));
+$('png').onclick=()=>{renderFrame();const c=document.createElement('canvas');c.width=renderer.domElement.width;c.height=renderer.domElement.height;
+  const x=c.getContext('2d');const g=x.createRadialGradient(c.width*.6,c.height*.3,0,c.width*.6,c.height*.3,c.width);g.addColorStop(0,'#1b2d40');g.addColorStop(1,'#0b1622');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
+  x.drawImage(renderer.domElement,0,0);const dpr=renderer.getPixelRatio();
+  if($('lab').checked){x.font=`600 ${13.5*dpr}px Sarabun,sans-serif`;x.textAlign='center';x.textBaseline='bottom';x.lineWidth=4*dpr;x.strokeStyle='rgba(0,0,0,.75)';x.fillStyle='#fff';
+    for(const o of labEls){if(o.e.style.display==='none')continue;const m=o.e.style.transform.match(/translate\(([-\d.]+)px, ?([-\d.]+)px\)/);if(!m)continue;x.strokeText(o.l.th,m[1]*dpr,m[2]*dpr);x.fillText(o.l.th,m[1]*dpr,m[2]*dpr);}}
+  x.font=`${11*dpr}px Sarabun,sans-serif`;x.textAlign='right';x.fillStyle='rgba(255,255,255,.75)';x.fillText(`ตัวคูณความสูง ×${uni.uE.value}${uni.uB.value>1?` (ทะเล ×${uni.uE.value*uni.uB.value})`:''} · `+$('attr').textContent,c.width-10*dpr,c.height-8*dpr);
+  const a=document.createElement('a');a.download=`แบบจำลอง3มิติ_ภาคใต้_x${uni.uE.value}.png`;a.href=c.toDataURL('image/png');a.click();};
+function legend(el,arr,neg){el.style.setProperty('--n',arr.length);
+  el.innerHTML=arr.map(([,c])=>`<i style="background:${c}"></i>`).join('')+arr.map(([b],i)=>`<span>${i===0?'0':(neg?'−':'')+b.toLocaleString('th-TH')}</span>`).join('');
+  el.lastElementChild.textContent='>'+(neg?'−':'')+arr.at(-1)[0].toLocaleString('th-TH');el.lastElementChild.className='e';}
+legend($('legL'),LAND,false);legend($('legS'),SEA,false);
+
+// ---------- อ่านค่าตามตำแหน่งเมาส์ ----------
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let hoverPending=false,lastEv=null;
+renderer.domElement.addEventListener('pointermove',e=>{lastEv=e;if(!hoverPending){hoverPending=true;requestAnimationFrame(doHover);}});
+function surf(u,v){const i=Math.floor(u),j=Math.floor(v),h=hAt(i,j);if(isNaN(h))return null;return {h,z:h>0?h*uni.uE.value/1000:(water.visible?0:h*uni.uE.value*uni.uB.value/1000),i,j};}
+function doHover(){hoverPending=false;if(!lastEv)return;const r=renderer.domElement.getBoundingClientRect();
+  mouse.set((lastEv.clientX-r.left)/r.width*2-1,-(lastEv.clientY-r.top)/r.height*2+1);ray.setFromCamera(mouse,camera);
+  const o=ray.ray.origin,d=ray.ray.direction;let t=0,hit=null;const zmax=1.8*uni.uE.value;
+  if(o.z>zmax&&d.z<0)t=(o.z-zmax)/-d.z;
+  for(let n=0;n<6000&&t<4000;n++){const x=o.x+d.x*t,y=o.y+d.y*t,z=o.z+d.z*t;if(z<-2)break;
+    const s=surf(x/CK+W/2,-y/CK+H/2);if(s&&z<=s.z){hit=s;break;}t+=Math.max(0.12,t*0.0015);}
+  if(!hit){$('readout').textContent='ชี้ที่แบบจำลองเพื่ออ่านค่าความสูง/ความลึก';return;}
+  const mx=G.x0+(hit.i+0.5)*G.cell,my=G.y1-(hit.j+0.5)*G.cell,lon=mx/R*180/Math.PI,lat=Math.atan(Math.sinh(my/R))*180/Math.PI;
+  const p=PID[hit.j*W+hit.i];const nm=p?NAMES[p]:'นอกเขตทะเลจังหวัด';
+  const hv=hit.h>0?`ความสูง ${Math.round(hit.h).toLocaleString('th-TH')} ม. (ช่วง ${clsName(LAND,hit.h)})`:hit.h<0?`ความลึก ${(-hit.h).toFixed(hit.h>-10?1:0)} ม. (ช่วง ${clsName(SEA,-hit.h)})`:'ระดับ 0 ม.';
+  $('readout').textContent=`${nm} · ${lat.toFixed(3)}°N ${lon.toFixed(3)}°E · ${hv}`;}
+
+// ---------- วาดภาพ ----------
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.aspect=w/h;
+  const off=(w>700&&!$('panel').classList.contains('hide'))?-165:0; if(off)camera.setViewOffset(w,h,off,0,w,h);else camera.clearViewOffset();camera.updateProjectionMatrix();
+  const pr=renderer.getPixelRatio();haloMat.resolution.set(w*pr,h*pr);coreMat.resolution.set(w*pr,h*pr);}
+addEventListener('resize',resize);
+function renderFrame(){updateHeadlight();const dist=camera.position.distanceTo(controls.target);
+  const pw=2*dist*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/renderer.domElement.clientHeight;
+  coreMat.dashSize=haloMat.dashSize=34*pw;
+  renderer.render(scene,camera);placeLabels();
+  const hd=Math.atan2(controls.target.x-camera.position.x,controls.target.y-camera.position.y);
+  $('nArrow').setAttribute('transform',`rotate(${(-THREE.MathUtils.radToDeg(hd)).toFixed(1)})`);}
+function loop(now){requestAnimationFrame(loop);
+  if(anim){const k=Math.min(1,(now-anim.s)/900),e=k<.5?2*k*k:1-(-2*k+2)**2/2;camera.position.lerpVectors(anim.p0,anim.p1,e);controls.target.lerpVectors(anim.t0,anim.t1,e);if(k>=1)anim=null;}
+  controls.update();renderFrame();}
+camera.position.set(...VIEWS.over[0]);controls.target.set(...VIEWS.over[1]);
+resize();setExag();applyLook('hypso');$('loading').remove();requestAnimationFrame(loop);
+window.__ready=true;
+</script>
+</body>
+</html>

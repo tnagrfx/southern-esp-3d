@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>แบบจำลอง 3 มิติ แผนผังภูมินิเวศภาคใต้</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1622;--ink:#e8eef3;--mute:#9fb0bf;--acc:#f2b84b;--card:#13263a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Sarabun,system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:clamp(24px,4vw,56px) max(5vw,16px)}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.15;margin:0 0 8px;font-weight:600}
+p.lead{color:var(--mute);margin:0 0 28px;max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:22px}
+.card{background:var(--card);border:1px solid rgba(255,255,255,.1);border-radius:12px;overflow:hidden}
+.card video{display:block;width:100%;aspect-ratio:16/9;background:#000}
+.card div{padding:14px 18px 18px}
+.card h2{font-size:20px;margin:0 0 4px;font-weight:600}
+.card p{margin:0 0 12px;color:var(--mute);font-size:15px}
+a.btn{display:inline-block;background:var(--acc);color:#1a1300;font-weight:600;text-decoration:none;padding:9px 16px;border-radius:8px;min-height:44px;line-height:26px}
+a.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+footer{margin-top:36px;color:var(--mute);font-size:13.5px;border-top:1px solid rgba(255,255,255,.1);padding-top:16px}
+footer a{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+<h1>แบบจำลองภูมิประเทศและท้องทะเล 3 มิติ<br>พื้นที่ศึกษาแผนผังภูมินิเวศภาคใต้</h1>
+<p class="lead">14 จังหวัดภาคใต้รวมเขตทะเลจังหวัด หมุน ซูม และชี้อ่านค่าความสูงและความลึกได้ในเบราว์เซอร์ เลือกภาพคลุมได้ 3 แบบ ได้แก่ สีตามชั้นความสูง ภาพถ่ายดาวเทียม และ OpenStreetMap</p>
+<div class="grid">
+  <section class="card"><video src="videos/orbit-study-area-x4.mp4" autoplay muted loop playsinline></video>
+    <div><h2>พื้นที่ศึกษา</h2><p>กริด 500 ม. ผิวน้ำทะเล 0.00 ม. เส้นเขตจังหวัดบนบกและในทะเล (1.4 MB)</p>
+    <a class="btn" href="model/southern-ecoregion-3d.html">เปิดแบบจำลอง</a></div></section>
+  <section class="card"><video src="videos/orbit-with-context-x4.mp4" autoplay muted loop playsinline></video>
+    <div><h2>พื้นที่ศึกษาและพื้นที่โดยรอบ</h2><p>เพิ่มพื้นที่ข้างเคียงด้านละครึ่งหนึ่งของพื้นที่ศึกษา (GEBCO 1.25 กม.) แสดงสีจาง (2.8 MB)</p>
+    <a class="btn" href="model/southern-ecoregion-3d-context.html">เปิดแบบจำลอง</a></div></section>
+</div>
+<footer>ข้อมูล: Copernicus DEM GLO-30 © DLR e.V. 2010–2014 และ © Airbus Defence and Space GmbH 2014–2018 จัดให้ภายใต้ COPERNICUS โดยสหภาพยุโรปและ ESA (ดัดแปลง) · GEBCO_2026 Grid · ขอบเขตจังหวัด OCHA COD-AB · เขตทะเลจังหวัดดิจิไทซ์จากแผนที่ ทช. (2563) ไม่ใช่แนวเขตตามกฎหมาย · ห้ามใช้ข้อมูลความลึกเพื่อการเดินเรือ<br>
+โครงการจัดทำแผนผังภูมินิเวศภาคใต้ (ปีงบประมาณ 2570) · รายละเอียดใน <a href="https://github.com/tnagrfx/southern-esp-3d">README</a></footer>
+</main>
+</body>
+</html>
