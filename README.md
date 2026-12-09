@@ -2,12 +2,12 @@
 
 Interactive 3D terrain and bathymetry model of the study area of the Southern Thailand Ecoregion Plan (โครงการจัดทำแผนผังภูมินิเวศภาคใต้, FY2027): 14 provinces and their provincial sea zones.
 
-**เปิดดู:** https://tnagrfx.github.io/southern-esp-3d/
+**เปิดดู:** https://tnagrfx.github.io/southern-esp-3d/ (เปิดแล้วโหลดแบบจำลองพร้อมพื้นที่โดยรอบทันที)
 
 | ไฟล์ | เนื้อหา |
 |---|---|
-| `model/southern-ecoregion-3d.html` | พื้นที่ศึกษา กริด Web Mercator 500 ม. (ไฟล์เดียว ข้อมูลฝังในไฟล์) |
-| `model/southern-ecoregion-3d-context.html` | พื้นที่ศึกษา + พื้นที่ข้างเคียง จัตุรัสราว 1,210 × 1,210 กม. (94.3–105.3°E, 2.9–13.7°N) |
+| `index.html` | พื้นที่ศึกษา + พื้นที่ข้างเคียง จัตุรัสราว 1,210 × 1,210 กม. (94.3–105.3°E, 2.9–13.7°N) |
+| `model/southern-ecoregion-3d.html` | เฉพาะพื้นที่ศึกษา กริด Web Mercator 500 ม. (ไฟล์เดียว ข้อมูลฝังในไฟล์) |
 | `videos/` | วิดีโอหมุนกล้องจากทิศตะวันตกเฉียงใต้ผ่านทิศใต้ไปทิศตะวันออกเฉียงใต้ 5 วินาที 1080p |
 | `scripts/` | สคริปต์สร้างข้อมูล หน้าเว็บ และวิดีโอ |
 
