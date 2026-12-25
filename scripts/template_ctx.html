@@ -46,6 +46,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #toggle.closed{left:12px}
 #north{position:fixed;right:16px;top:14px;width:54px;height:54px;z-index:4}
 #attr{position:fixed;right:10px;bottom:8px;font-size:11.5px;color:var(--mute);z-index:3;text-align:right;max-width:46vw}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
 .lbl.ctx{font-weight:500;font-size:13px;color:#d9dfe4;font-style:italic}.lbl.sea{color:#bfe3f5}
 .lbl{position:fixed;left:0;top:0;pointer-events:none;font-size:13.5px;font-weight:600;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000;white-space:nowrap;z-index:2;will-change:transform}
 #loading{position:fixed;inset:0;display:grid;place-items:center;z-index:10;background:var(--bg1);font-size:17px}
@@ -91,6 +92,13 @@ details p{margin:4px 0}
     <label class="chk"><input id="bnd" type="checkbox" checked> เขตจังหวัดบนบกและในทะเล
       <svg width="64" height="10" aria-hidden="true"><line x1="1" y1="5" x2="63" y2="5" stroke="#fff" stroke-width="5" stroke-dasharray="17 2 4 2 4 2" stroke-linecap="butt" opacity=".8"/><line x1="1" y1="5" x2="63" y2="5" stroke="#1a1a1a" stroke-width="2.2" stroke-dasharray="15 4 2 4 2 4"/></svg></label>
     <label class="chk"><input id="lab" type="checkbox" checked> ชื่อจังหวัด ประเทศ และทะเล</label>
+  </div>
+
+  <div class="sec"><b>กล่องตัด (Clip Box)</b>
+    <label class="chk"><input id="clipOn" type="checkbox"> เปิดกล่องตัดเพื่อดูภาพตัดภูมิประเทศ</label>
+    <label class="chk"><input id="capOn" type="checkbox" checked> แสดงผิวหน้าตัด <span class="sw" style="background:#8a7660"></span>ดิน <span class="sw" style="background:#79bde0"></span>น้ำ</label>
+    <div class="btns"><button id="clipReset">รีเซ็ตกล่อง</button><button id="clipFrame">ซ่อนกรอบและจุดจับ</button></div>
+    <p class="hint" id="clipInfo">ลากจุดสีส้มกลางหน้ากล่องทั้ง 6 ด้านเพื่อเลื่อนระนาบตัด เริ่มต้นกล่องครอบพื้นที่ศึกษา ฐานกล่องที่ −300 ม.</p>
   </div>
 
   <div class="sec"><b>มุมมอง</b>
@@ -176,7 +184,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 $('view').appendChild(renderer.domElement);
 const MAXTEX=renderer.capabilities.maxTextureSize;
 const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(40,1,0.5,12000);
+const camera=new THREE.PerspectiveCamera(40,1,2,12000);
 camera.up.set(0,0,1);
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;controls.dampingFactor=0.08;controls.maxPolarAngle=Math.PI*0.495;controls.minDistance=5;controls.maxDistance=5000;
@@ -215,13 +223,19 @@ const v3=h=>`vec3(${[1,3,5].map(i=>(parseInt(h.substr(i,2),16)/255).toFixed(4)).
 const RAMP='vec3 ramp(float h){\n if(h>=0.0){\n'+LAND.slice(1).map(([b],i)=>`  if(h<${b}.0) return ${v3(LAND[i][1])};`).join('\n')+`\n  return ${v3(LAND.at(-1)[1])};\n }\n float d=-h;\n`+SEA.slice(1).map(([b],i)=>` if(d<${b}.0) return ${v3(SEA[i][1])};`).join('\n')+`\n return ${v3(SEA.at(-1)[1])};\n}`;
 function clsName(arr,v){let i=arr.length-1;while(i>0&&v<arr[i][0])i--;const lo=arr[i][0],hi=arr[i+1]?.[0];return hi!==undefined?`${lo.toLocaleString('th-TH')}–${hi.toLocaleString('th-TH')}`:`> ${lo.toLocaleString('th-TH')}`;}
 const uni={uCtx:{value:0},uE:{value:4},uB:{value:1},uMode:{value:0},uTex:{value:null},uShade:{value:0.8},uBright:{value:1},uCon:{value:1},uSat:{value:1},uSun:{value:new THREE.Vector3(-0.5,0.5,0.71)}};
-const terrainMat=new THREE.ShaderMaterial({uniforms:uni,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,
+const terrainMat=new THREE.ShaderMaterial({uniforms:uni,clipping:true,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,
 vertexShader:`attribute float h;attribute vec2 g;uniform float uE,uB;varying float vH;varying vec3 vN;varying vec2 vUv;
+#include <clipping_planes_pars_vertex>
 void main(){float d=-h;float f=h>0.0?uE:(d<200.0?uE*uB:uE);vec3 p=position;p.z=h>0.0?h*uE/1000.0:-(min(d,200.0)*uB+max(d-200.0,0.0))*uE/1000.0;vN=normalize(vec3(-g.x*f/1000.0,-g.y*f/1000.0,1.0));vH=h;vUv=uv;
-gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`,
+vec4 mvPosition=modelViewMatrix*vec4(p,1.0);
+#include <clipping_planes_vertex>
+gl_Position=projectionMatrix*mvPosition;}`,
 fragmentShader:`uniform int uMode;uniform sampler2D uTex;uniform float uShade,uBright,uCon,uSat,uCtx;uniform vec3 uSun;varying float vH;varying vec3 vN;varying vec2 vUv;
 ${RAMP}
-void main(){vec3 n=normalize(vN);
+#include <clipping_planes_pars_fragment>
+void main(){
+ #include <clipping_planes_fragment>
+ vec3 n=normalize(vN);
  // พื้นราบ = 1.0 (สีเท่าภาพต้นฉบับ) ลาดรับแสง > 1 ลาดหลังแสง < 1
  float rel=max(dot(n,uSun),0.0)/max(uSun.z,0.15);
  float sh=clamp(mix(1.0,rel,uShade),0.22,1.45);
@@ -234,7 +248,7 @@ void main(){vec3 n=normalize(vN);
  if(uCtx>0.5){float y=dot(c,vec3(0.299,0.587,0.114));c=mix(vec3(y),c,0.45)*0.8+0.06;} // รอบนอก: ลดความอิ่มสีและความสว่าง
  gl_FragColor=vec4(min(c*sh,vec3(1.0)),1.0);}`});
 const uTexC={value:null};
-const ctxMat=terrainMat.clone();ctxMat.uniforms={...uni,uTex:uTexC,uCtx:{value:1}};ctxMat.polygonOffsetFactor=4;ctxMat.polygonOffsetUnits=24;
+const ctxMat=terrainMat.clone();ctxMat.uniforms={...uni,uTex:uTexC,uCtx:{value:1}};ctxMat.polygonOffset=false; // รอยซ้อนกับพื้นที่ศึกษา: ลด mesh รอบนอกลงเล็กน้อยแทน (polygonOffset ดันลึกเกินในมุมเอียง)
 const terrain=new THREE.Mesh(geo,terrainMat);terrain.frustumCulled=false;scene.add(terrain);
 
 // ---------- ผิวน้ำ 0.00 ม. ----------
@@ -256,7 +270,7 @@ for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const a=j*N+i,b=a+1,c=a+N,d=c+1;
 const cPA=new THREE.BufferAttribute(cpos,3),cgeo=new THREE.BufferGeometry();
 cgeo.setAttribute('position',cPA);cgeo.setAttribute('h',new THREE.BufferAttribute(cH,1));cgeo.setAttribute('g',new THREE.BufferAttribute(cG,2));cgeo.setAttribute('uv',new THREE.BufferAttribute(cUV,2));
 cgeo.setIndex(new THREE.BufferAttribute(new Uint32Array(ctri),1));
-const ctxMesh=new THREE.Mesh(cgeo,ctxMat);ctxMesh.frustumCulled=false;scene.add(ctxMesh);
+const ctxMesh=new THREE.Mesh(cgeo,ctxMat);ctxMesh.frustumCulled=false;ctxMesh.position.z=-0.03;scene.add(ctxMesh);
 const cwgeo=new THREE.BufferGeometry();cwgeo.setAttribute('position',cPA);cwgeo.setAttribute('normal',new THREE.BufferAttribute(cN,3));cwgeo.setIndex(new THREE.BufferAttribute(new Uint32Array(cwtri),1));
 const ctxWater=new THREE.Mesh(cwgeo,waterMat);ctxWater.frustumCulled=false;ctxWater.renderOrder=1;scene.add(ctxWater);
 
@@ -286,7 +300,8 @@ CLAB.forEach(l=>{const e=document.createElement('div');e.className='lbl ctx'+(l.
 const tmpV=new THREE.Vector3();
 function placeLabels(){const show=$('lab').checked,w=renderer.domElement.clientWidth,h=renderer.domElement.clientHeight;
   for(const o of labEls){if(!show||(o.ctx&&!ctxMesh.visible)){o.e.style.display='none';continue}
-    tmpV.set(wx(o.l.c[0]),wy(o.l.c[1]),zOf(o.h)+0.6+0.02*uni.uE.value).project(camera);
+    const lx=wx(o.l.c[0]),ly=wy(o.l.c[1]);if(clipOn&&!(lx>=box.x0&&lx<=box.x1&&ly>=box.y0&&ly<=box.y1&&zOf(o.h)<=mToZ(box.m1))){o.e.style.display='none';continue}
+    tmpV.set(lx,ly,zOf(o.h)+0.6+0.02*uni.uE.value).project(camera);
     if(tmpV.z>1||Math.abs(tmpV.x)>1.1||Math.abs(tmpV.y)>1.1){o.e.style.display='none';continue}
     o.e.style.display='';o.e.style.transform=`translate(${(tmpV.x+1)/2*w}px,${(1-tmpV.y)/2*h}px) translate(-50%,-100%)`;}}
 
@@ -342,13 +357,13 @@ function updateHeadlight(){
   const c=Math.SQRT1_2;uni.uSun.value.set(hz.x*c,hz.y*c,c);
   sun.position.copy(uni.uSun.value).multiplyScalar(500);}
 // ---------- ส่วนควบคุม ----------
-function setExag(){const E=EX[+$('exag').value];uni.uE.value=E;$('exagO').textContent='×'+E;updateLines();}
+function setExag(){const E=EX[+$('exag').value];uni.uE.value=E;$('exagO').textContent='×'+E;updateLines();if(typeof updateClip==='function')updateClip();}
 $('exag').oninput=setExag;
-$('boost').oninput=()=>{uni.uB.value=+$('boost').value;$('boostO').textContent='×'+$('boost').value;updateLines();};
-$('water').onchange=()=>{water.visible=$('water').checked;ctxWater.visible=water.visible&&ctxMesh.visible;updateLines();};
+$('boost').oninput=()=>{uni.uB.value=+$('boost').value;$('boostO').textContent='×'+$('boost').value;updateLines();updateClip();};
+$('water').onchange=()=>{water.visible=$('water').checked;ctxWater.visible=water.visible&&ctxMesh.visible;updateLines();applyClip();};
 $('wop').oninput=()=>{waterMat.opacity=+$('wop').value;$('wopO').textContent=Math.round($('wop').value*100)+'%';};
 $('bnd').onchange=()=>{halo.visible=core.visible=$('bnd').checked;};
-$('ctxOn').onchange=()=>{ctxMesh.visible=$('ctxOn').checked;ctxWater.visible=ctxMesh.visible&&water.visible;};
+$('ctxOn').onchange=()=>{ctxMesh.visible=$('ctxOn').checked;ctxWater.visible=ctxMesh.visible&&water.visible;applyClip();};
 document.querySelectorAll('input[name=drape]').forEach(r=>r.onchange=setDrape);
 $('zoom').onchange=setDrape;
 $('zoom').value=MAXTEX>=8192?'10':'9';
@@ -369,6 +384,115 @@ function legend(el,arr,neg){el.style.setProperty('--n',arr.length);
   el.lastElementChild.textContent='>'+(neg?'−':'')+arr.at(-1)[0].toLocaleString('th-TH');el.lastElementChild.className='e';}
 legend($('legL'),LAND,false);legend($('legS'),SEA,false);
 
+
+// ---------- กล่องตัด (Clip Box) ----------
+renderer.localClippingEnabled=true;
+const SENT=-1e5;
+const hTexD=new Float32Array(W*H);for(let k=0;k<W*H;k++)hTexD[k]=isNaN(HM[k])?SENT:HM[k];
+const hTex=new THREE.DataTexture(hTexD,W,H,THREE.RedFormat,THREE.FloatType);hTex.needsUpdate=true;
+const cTexD=new Float32Array(N*N);for(let k=0;k<N*N;k++)cTexD[k]=CH[k];
+const cTex=new THREE.DataTexture(cTexD,N,N,THREE.RedFormat,THREE.FloatType);cTex.needsUpdate=true;
+let dMinM=Infinity,dMaxM=-Infinity;for(let k=0;k<N*N;k++){dMinM=Math.min(dMinM,CH[k]);dMaxM=Math.max(dMaxM,CH[k]);}
+let sMaxM=-Infinity;for(let k=0;k<W*H;k++)if(!isNaN(HM[k])){dMinM=Math.min(dMinM,HM[k]);dMaxM=Math.max(dMaxM,HM[k]);sMaxM=Math.max(sMaxM,HM[k]);}
+// ระดับ (ม.) ↔ พิกัด z ของฉาก ตามตัวคูณและการบีบความลึกเกิน 200 ม.
+function mToZ(m){return zH(m);}
+function zToM(z){const E=uni.uE.value,B=uni.uB.value;if(z>=0)return z*1000/E;const d=-z*1000/E;return d<=200*B?-d/B:-(200+(d-200*B));}
+const XW=[wx((C.x0-G.x0)/G.cell),wx((C.x0+N*C.cell-G.x0)/G.cell)], YW=[wy((G.y1-(C.y1-N*C.cell))/G.cell),wy((G.y1-C.y1)/G.cell)];
+const BOX0=()=>({x0:-W*CK/2,x1:W*CK/2,y0:-H*CK/2,y1:H*CK/2,m0:-300,m1:Math.ceil((sMaxM+150)/100)*100});
+let box=BOX0();
+const planes=[new THREE.Plane(new THREE.Vector3(1,0,0),0),new THREE.Plane(new THREE.Vector3(-1,0,0),0),new THREE.Plane(new THREE.Vector3(0,1,0),0),
+              new THREE.Plane(new THREE.Vector3(0,-1,0),0),new THREE.Plane(new THREE.Vector3(0,0,1),0),new THREE.Plane(new THREE.Vector3(0,0,-1),0)];
+const capU={uE:uni.uE,uB:uni.uB,uH:{value:hTex},uC:{value:cTex},uCK:{value:CK},uWH:{value:new THREE.Vector2(W,H)},uN:{value:N},
+  uCa:{value:G.cell/C.cell},uCb:{value:new THREE.Vector2((G.x0-C.x0)/C.cell,(C.y1-G.y1)/C.cell)},uCtxOn:{value:1},uWater:{value:1}};
+const capVS=`varying vec3 vW;
+#include <clipping_planes_pars_vertex>
+void main(){vec4 wp=modelMatrix*vec4(position,1.0);vW=wp.xyz;vec4 mvPosition=viewMatrix*wp;
+#include <clipping_planes_vertex>
+gl_Position=projectionMatrix*mvPosition;}`;
+const capFS=`precision highp float;precision highp sampler2D;
+uniform sampler2D uH,uC;uniform float uE,uB,uCK,uN,uCa,uCtxOn,uWater,uMode,uTint;uniform vec2 uWH,uCb;varying vec3 vW;
+#include <clipping_planes_pars_fragment>
+float bil(sampler2D t,vec2 g,vec2 sz,out bool ok){vec2 f=g-0.5;vec2 i0=floor(f);vec2 w=f-i0;ivec2 a=ivec2(clamp(i0,vec2(0.0),sz-1.0)),b=ivec2(clamp(i0+1.0,vec2(0.0),sz-1.0));
+ float h00=texelFetch(t,a,0).r,h10=texelFetch(t,ivec2(b.x,a.y),0).r,h01=texelFetch(t,ivec2(a.x,b.y),0).r,h11=texelFetch(t,b,0).r;
+ ok=min(min(h00,h10),min(h01,h11))>-9.0e4;return mix(mix(h00,h10,w.x),mix(h01,h11,w.x),w.y);}
+float zOfH(float h){if(h>0.0)return h*uE/1000.0;float d=-h;return -(min(d,200.0)*uB+max(d-200.0,0.0))*uE/1000.0;}
+void main(){
+ #include <clipping_planes_fragment>
+ vec2 g=vec2(vW.x/uCK+uWH.x*0.5,-vW.y/uCK+uWH.y*0.5);bool ok;float h=bil(uH,g,uWH,ok);
+ if(!ok){if(uCtxOn<0.5)discard;vec2 gc=g*uCa+uCb;if(gc.x<0.5||gc.y<0.5||gc.x>uN-0.5||gc.y>uN-0.5)discard;h=bil(uC,gc,vec2(uN),ok);}
+ float sz=zOfH(h);float z=vW.z;vec3 col;
+ bool earth=z<=sz;bool wat=uWater>0.5&&!earth&&z<=0.0&&sz<0.0;
+ if(!earth&&!wat)discard;
+ if(earth){col=vec3(0.54,0.46,0.38);float hatch=mod(gl_FragCoord.x+gl_FragCoord.y,9.0);if(hatch<1.1)col*=0.82;
+   if(uMode<0.5){float fw=fwidth(z)*1.6;if(sz-z<fw)col=vec3(0.16,0.12,0.09);}}
+ else{col=vec3(0.47,0.74,0.88);if(uMode<0.5&&abs(z)<fwidth(z)*1.2)col=vec3(0.2,0.45,0.62);}
+ gl_FragColor=vec4(col*uTint,1.0);}`;
+const caps=[];
+// 0 x0,1 x1,2 y0,3 y1 (ผนังตั้ง) 4 m0 ล่าง, 5 m1 บน (ระนาบนอน)
+for(let f=0;f<6;f++){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(12),3));g.setIndex([0,1,2,0,2,3]);
+  const m=new THREE.ShaderMaterial({uniforms:{...capU,uMode:{value:f<4?0:1},uTint:{value:[0.86,0.86,1.0,1.0,0.72,1.0][f]}},vertexShader:capVS,fragmentShader:capFS,clipping:true,side:THREE.DoubleSide,
+    clippingPlanes:planes.filter((p,i)=>i!==f),extensions:{derivatives:true}});
+  const me=new THREE.Mesh(g,m);me.frustumCulled=false;me.visible=false;scene.add(me);caps.push(me);}
+// กรอบและจุดจับ
+const edgeG=new THREE.BufferGeometry();edgeG.setAttribute('position',new THREE.BufferAttribute(new Float32Array(72),3));
+const edges=new THREE.LineSegments(edgeG,new THREE.LineBasicMaterial({color:0xf2b84b,transparent:true,opacity:0.75,depthTest:false}));edges.renderOrder=10;edges.frustumCulled=false;edges.visible=false;scene.add(edges);
+const hGeo=new THREE.SphereGeometry(1,20,14);const handles=[];
+for(let f=0;f<6;f++){const m=new THREE.Mesh(hGeo,new THREE.MeshBasicMaterial({color:0xf2b84b,depthTest:false,transparent:true,opacity:0.95}));m.renderOrder=11;m.visible=false;m.userData.f=f;scene.add(m);handles.push(m);}
+const AX=[[1,0,0],[1,0,0],[0,1,0],[0,1,0],[0,0,1],[0,0,1]].map(a=>new THREE.Vector3(...a));
+let clipOn=false,frameOn=true;
+const clipMats=()=>[terrainMat,ctxMat,waterMat,haloMat,coreMat];
+function setQuad(me,pts){const a=me.geometry.attributes.position;pts.forEach((p,i)=>a.setXYZ(i,...p));a.needsUpdate=true;}
+function updateClip(){
+  const z0=mToZ(box.m0),z1=mToZ(box.m1),{x0,x1,y0,y1}=box;
+  planes[0].constant=-x0;planes[1].constant=x1;planes[2].constant=-y0;planes[3].constant=y1;planes[4].constant=-z0;planes[5].constant=z1;
+  setQuad(caps[0],[[x0,y0,z0],[x0,y1,z0],[x0,y1,z1],[x0,y0,z1]]);setQuad(caps[1],[[x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0]]);
+  setQuad(caps[2],[[x0,y0,z0],[x0,y0,z1],[x1,y0,z1],[x1,y0,z0]]);setQuad(caps[3],[[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]]);
+  setQuad(caps[4],[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0]]);setQuad(caps[5],[[x0,y0,z1],[x0,y1,z1],[x1,y1,z1],[x1,y0,z1]]);
+  const c=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],E=[0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7];
+  const ea=edgeG.attributes.position;E.forEach((k,i)=>ea.setXYZ(i,...c[k]));ea.needsUpdate=true;
+  const xc=(x0+x1)/2,yc=(y0+y1)/2,zc=(z0+z1)/2;
+  [[x0,yc,zc],[x1,yc,zc],[xc,y0,zc],[xc,y1,zc],[xc,yc,z0],[xc,yc,z1]].forEach((p,i)=>handles[i].position.set(...p));
+  const fmt=v=>Math.round(v).toLocaleString('th-TH');
+  if(clipOn)$('clipInfo').textContent=`กล่อง ตะวันออก–ตะวันตก ${fmt(x1-x0)} กม. × เหนือ–ใต้ ${fmt(y1-y0)} กม. ระดับ ${fmt(box.m0)} ถึง ${fmt(box.m1)} ม. · ลากจุดสีส้มกลางหน้ากล่องเพื่อเลื่อนระนาบตัด`;}
+function applyClip(){
+  for(const m of clipMats())m.clippingPlanes=clipOn?planes:[];
+  caps.forEach(c=>c.visible=clipOn&&$('capOn').checked);
+  edges.visible=clipOn&&frameOn;handles.forEach(h=>h.visible=clipOn&&frameOn);
+  capU.uCtxOn.value=ctxMesh.visible?1:0;capU.uWater.value=water.visible?1:0;updateClip();}
+const inBox=(x,y,z)=>!clipOn||(x>=box.x0&&x<=box.x1&&y>=box.y0&&y<=box.y1&&z>=mToZ(box.m0)-1e-6&&z<=mToZ(box.m1)+1e-6);
+$('clipOn').onchange=()=>{clipOn=$('clipOn').checked;applyClip();};
+$('capOn').onchange=applyClip;
+$('clipReset').onclick=()=>{box=BOX0();updateClip();};
+$('clipFrame').onclick=()=>{frameOn=!frameOn;$('clipFrame').textContent=frameOn?'ซ่อนกรอบและจุดจับ':'แสดงกรอบและจุดจับ';applyClip();};
+function sizeHandles(){if(!clipOn||!frameOn)return;const k=2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/renderer.domElement.clientHeight;
+  for(const h of handles)h.scale.setScalar(Math.max(0.05,camera.position.distanceTo(h.position)*k*(h.userData.hot?10:7.5)));}
+// ลากจุดจับ: เลื่อนระนาบไปตามแกนของหน้านั้น
+const cray=new THREE.Raycaster(),cm=new THREE.Vector2();let drag=null,hot=null;
+function rayAt(e){const r=renderer.domElement.getBoundingClientRect();cm.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);cray.setFromCamera(cm,camera);return cray.ray;}
+function toPx(p){const r=renderer.domElement.getBoundingClientRect(),v=p.clone().project(camera);return new THREE.Vector2((v.x+1)/2*r.width,(1-v.y)/2*r.height);}
+// เลื่อนตามแกนของหน้า โดยวัดจากการลากบนจอ จำกัดความไวเมื่อแกนชี้เข้าหากล้อง
+function dragAxis(f,p0){const L=10,a=toPx(p0),b=toPx(p0.clone().addScaledVector(AX[f],L)),sv=b.sub(a);let ppw=sv.length()/L;const minP=f>=4?25:0.25;
+  const dir=sv.length()>1?sv.normalize():new THREE.Vector2(0,-1);if(ppw<minP)ppw=minP;return {dir,ppw};}
+function pickHandle(e){if(!clipOn||!frameOn)return null;const hit=cray.intersectObjects(handles,false)[0];return hit?hit.object:null;}
+function faceVal(f){return [box.x0,box.x1,box.y0,box.y1,mToZ(box.m0),mToZ(box.m1)][f];}
+function setFace(f,v){const gapH=5,gapZ=0.05;
+  if(f===0)box.x0=Math.min(Math.max(v,XW[0]),box.x1-gapH);if(f===1)box.x1=Math.max(Math.min(v,XW[1]),box.x0+gapH);
+  if(f===2)box.y0=Math.min(Math.max(v,YW[0]),box.y1-gapH);if(f===3)box.y1=Math.max(Math.min(v,YW[1]),box.y0+gapH);
+  if(f===4)box.m0=Math.min(Math.max(zToM(v),dMinM-100),zToM(mToZ(box.m1)-gapZ));if(f===5)box.m1=Math.max(Math.min(zToM(v),dMaxM+500),zToM(mToZ(box.m0)+gapZ));
+  updateClip();}
+$('view').addEventListener('pointerdown',e=>{if(!clipOn||!frameOn)return;rayAt(e);const h=pickHandle(e);if(!h)return;
+  const f=h.userData.f,r=renderer.domElement.getBoundingClientRect();
+  drag={f,v0:faceVal(f),id:e.pointerId,sx:e.clientX-r.left,sy:e.clientY-r.top,...dragAxis(f,h.position.clone())};controls.enabled=false;anim=null;e.preventDefault();e.stopPropagation();},{capture:true});
+addEventListener('pointermove',e=>{if(!clipOn)return;
+  if(drag){if(e.pointerId!==drag.id)return;const r=renderer.domElement.getBoundingClientRect(),mx=e.clientX-r.left-drag.sx,my=e.clientY-r.top-drag.sy;
+    setFace(drag.f,drag.v0+(mx*drag.dir.x+my*drag.dir.y)/drag.ppw);return;}
+  if(!frameOn||e.target!==renderer.domElement)return;rayAt(e);const h=pickHandle(e);
+  if(h!==hot){if(hot){hot.userData.hot=false;hot.material.color.set(0xf2b84b);}hot=h;if(h){h.userData.hot=true;h.material.color.set(0xffffff);}
+    renderer.domElement.style.cursor=h?'grab':'';}});
+addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id){drag=null;controls.enabled=true;}});
+addEventListener('pointercancel',()=>{if(drag){drag=null;controls.enabled=true;}});
+updateClip();
+
 // ---------- อ่านค่าตามตำแหน่งเมาส์ ----------
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let hoverPending=false,lastEv=null;
 renderer.domElement.addEventListener('pointermove',e=>{lastEv=e;if(!hoverPending){hoverPending=true;requestAnimationFrame(doHover);}});
@@ -381,7 +505,7 @@ function doHover(){hoverPending=false;if(!lastEv)return;const r=renderer.domElem
   if(o.z>zmax&&d.z<0)t=(o.z-zmax)/-d.z;
   const zmin=-(200*uni.uB.value+3700)*uni.uE.value/1000;
   for(let n=0;n<9000&&t<8000;n++){const x=o.x+d.x*t,y=o.y+d.y*t,z=o.z+d.z*t;if(z<zmin)break;
-    const s=surf(x/CK+W/2,-y/CK+H/2);if(s&&z<=s.z){hit=s;break;}t+=Math.max(0.12,t*0.0015);}
+    const s=surf(x/CK+W/2,-y/CK+H/2);if(s&&z<=s.z&&inBox(x,y,z)){hit=s;break;}t+=Math.max(0.12,t*0.0015);}
   if(!hit){$('readout').textContent='ชี้ที่แบบจำลองเพื่ออ่านค่าความสูง/ความลึก';return;}
   const mx=G.x0+hit.u*G.cell,my=G.y1-hit.v*G.cell,lon=mx/R*180/Math.PI,lat=Math.atan(Math.sinh(my/R))*180/Math.PI;
   const p=hit.ctx?0:PID[hit.j*W+hit.i];const nm=hit.ctx?'นอกพื้นที่ศึกษา':(p?NAMES[p]:'นอกเขตทะเลจังหวัด');
@@ -396,7 +520,7 @@ addEventListener('resize',resize);
 function renderFrame(){updateHeadlight();const dist=camera.position.distanceTo(controls.target);
   const pw=2*dist*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/renderer.domElement.clientHeight;
   coreMat.dashSize=haloMat.dashSize=34*pw;
-  renderer.render(scene,camera);placeLabels();
+  sizeHandles();renderer.render(scene,camera);placeLabels();
   const hd=Math.atan2(controls.target.x-camera.position.x,controls.target.y-camera.position.y);
   $('nArrow').setAttribute('transform',`rotate(${(-THREE.MathUtils.radToDeg(hd)).toFixed(1)})`);}
 function loop(now){requestAnimationFrame(loop);
